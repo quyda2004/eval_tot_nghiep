@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Báo cáo giao thông — {{ generated_at }}</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+  :root {
+    --bg:      #0f1117;
+    --surface: #1a1d27;
+    --border:  #2d3148;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --accent:  #818cf8;
+    --green:   #22c55e;
+    --yellow:  #eab308;
+    --orange:  #f97316;
+    --red:     #ef4444;
+    --blue:    #60a5fa;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'Be Vietnam Pro',sans-serif; padding:40px 0; }
+
+  .page { max-width:960px; margin:0 auto; padding:0 24px; }
+
+  /* ── Header ── */
+  .report-header {
+    background:linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+    border:1px solid #312e81; border-radius:16px; padding:36px 40px;
+    margin-bottom:32px; position:relative; overflow:hidden;
+  }
+  .report-header::before {
+    content:''; position:absolute; top:-60px; right:-60px;
+    width:200px; height:200px; background:radial-gradient(circle, #4338ca22, transparent);
+    border-radius:50%;
+  }
+  .report-header h1 { font-size:28px; font-weight:700; color:#c7d2fe; margin-bottom:6px; }
+  .report-header .subtitle { font-size:14px; color:#818cf8; margin-bottom:20px; }
+  .meta-row { display:flex; gap:24px; flex-wrap:wrap; }
+  .meta-item { font-size:12px; color:var(--muted); }
+  .meta-item strong { color:#94a3b8; }
+  .stamp {
+    position:absolute; top:24px; right:32px;
+    background:#312e81; border:1px solid #4338ca; border-radius:8px;
+    padding:6px 14px; font-size:11px; color:#818cf8; font-weight:600;
+    letter-spacing:.5px;
+  }
+
+  /* ── Summary cards ── */
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; margin-bottom:32px; }
+  .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:20px 18px; position:relative;
+  }
+  .card-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+  .card-value { font-size:32px; font-weight:700; line-height:1; }
+  .card-unit  { font-size:12px; color:var(--muted); margin-top:4px; }
+  .card.blue  { border-color:#1e3a5f; } .card.blue  .card-value { color:var(--blue); }
+  .card.green { border-color:#14532d; } .card.green .card-value { color:var(--green); }
+  .card.red   { border-color:#450a0a; } .card.red   .card-value { color:var(--red); }
+  .card.orange{ border-color:#7c2d12; } .card.orange.card-value { color:var(--orange); }
+
+  /* ── Section title ── */
+  .section { margin-bottom:32px; }
+  .section-title {
+    font-size:14px; font-weight:600; color:var(--accent);
+    text-transform:uppercase; letter-spacing:.8px; margin-bottom:16px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th {
+    background:#111827; color:var(--muted); font-size:11px; font-weight:600;
+    text-transform:uppercase; letter-spacing:.4px; padding:10px 14px;
+    text-align:left; border-bottom:1px solid var(--border);
+  }
+  tbody tr { border-bottom:1px solid #1e2130; transition:background .1s; }
+  tbody tr:hover { background:#1e2130; }
+  tbody td { padding:12px 14px; color:var(--text); vertical-align:middle; }
+  tbody tr:last-child { border-bottom:none; }
+  .road-name { font-weight:600; color:#c7d2fe; }
+  .num { font-variant-numeric:tabular-nums; font-weight:600; }
+  .badge {
+    display:inline-block; padding:3px 10px; border-radius:20px;
+    font-size:11px; font-weight:600;
+  }
+  .badge-v   { background:#14532d22; color:#22c55e; border:1px solid #14532d; }
+  .badge-c1  { background:#71330022; color:#fbbf24; border:1px solid #713300; }
+  .badge-c2  { background:#7c2d1222; color:#fb923c; border:1px solid #7c2d12; }
+  .badge-tac { background:#450a0a22; color:#f87171; border:1px solid #450a0a; }
+  .badge-ok  { background:#14532d22; color:#22c55e; border:1px solid #14532d; }
+  .viol-num  { color:var(--red); font-weight:700; }
+  .zero      { color:var(--muted); }
+
+  /* Density bar */
+  .bar-wrap { display:flex; align-items:center; gap:8px; }
+  .bar-bg { flex:1; background:#1e2130; border-radius:4px; height:6px; max-width:80px; }
+  .bar-fill { height:6px; border-radius:4px; }
+
+  /* ── Charts ── */
+  .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:32px; }
+  @media(max-width:640px) { .charts-grid { grid-template-columns:1fr; } }
+  .chart-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:20px;
+  }
+  .chart-card h4 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:16px; }
+  .chart-card canvas { max-height:200px; }
+
+  /* ── Ranking ── */
+  .ranking-list { display:flex; flex-direction:column; gap:10px; }
+  .ranking-item {
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:14px 18px; display:flex; align-items:center; gap:14px;
+  }
+  .rank-num {
+    font-size:22px; font-weight:800; color:var(--border); min-width:28px; text-align:center;
+  }
+  .rank-1 { color:#fbbf24; }
+  .rank-2 { color:#94a3b8; }
+  .rank-3 { color:#b45309; }
+  .rank-info { flex:1; }
+  .rank-road { font-weight:600; color:#c7d2fe; font-size:14px; }
+  .rank-detail { font-size:12px; color:var(--muted); margin-top:3px; }
+  .rank-viol { font-size:20px; font-weight:700; color:var(--red); min-width:40px; text-align:right; }
+
+  /* ── Footer ── */
+  .report-footer {
+    margin-top:40px; padding-top:20px; border-top:1px solid var(--border);
+    font-size:11px; color:var(--muted); display:flex; justify-content:space-between;
+    flex-wrap:wrap; gap:8px;
+  }
+
+  /* ── Print ── */
+  @media print {
+    body { background:#fff; color:#000; padding:0; }
+    .report-header { background:#1a1d27; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .no-print { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="report-header">
+    <span class="stamp">AUTO REPORT</span>
+    <h1>Báo Cáo Giao Thông Hà Nội</h1>
+    <p class="subtitle">Hệ thống giám sát thông minh — YOLOv8 + AI Analytics</p>
+    <div class="meta-row">
+      <div class="meta-item">🕐 <strong>Thời gian tạo:</strong> {{ generated_at }}</div>
+      <div class="meta-item">📊 <strong>Kỳ phân tích:</strong> {{ period_hours }} giờ gần nhất</div>
+      <div class="meta-item">🛣️ <strong>Số tuyến:</strong> {{ roads|length }} đường</div>
+      {% if not has_db_data %}
+      <div class="meta-item" style="color:#f87171">⚠️ Chưa có dữ liệu lịch sử (cv-service chưa ghi snapshot)</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Summary cards -->
+  <div class="cards">
+    <div class="card blue">
+      <div class="card-label">Tổng xe (realtime)</div>
+      <div class="card-value">{{ total_vehicles }}</div>
+      <div class="card-unit">phương tiện</div>
+    </div>
+    <div class="card blue">
+      <div class="card-label">Ô tô</div>
+      <div class="card-value">{{ total_car }}</div>
+      <div class="card-unit">xe</div>
+    </div>
+    <div class="card blue">
+      <div class="card-label">Xe máy</div>
+      <div class="card-value">{{ total_motor }}</div>
+      <div class="card-unit">xe</div>
+    </div>
+    <div class="card red">
+      <div class="card-label">Vi phạm tốc độ</div>
+      <div class="card-value">{{ total_violation }}</div>
+      <div class="card-unit">trường hợp / {{ period_hours }}h</div>
+    </div>
+    <div class="card red">
+      <div class="card-label">Vượt đèn đỏ</div>
+      <div class="card-value">{{ total_red_light }}</div>
+      <div class="card-unit">trường hợp / {{ period_hours }}h</div>
+    </div>
+    <div class="card orange">
+      <div class="card-label">Không đội mũ</div>
+      <div class="card-value">{{ total_no_helmet }}</div>
+      <div class="card-unit">trường hợp / {{ period_hours }}h</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h4>Mật độ xe theo tuyến (realtime)</h4>
+      <canvas id="densityChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h4>Vi phạm theo tuyến ({{ period_hours }}h qua)</h4>
+      <canvas id="violChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Density table -->
+  <div class="section">
+    <div class="section-title">📊 Mật Độ Giao Thông — Thời Gian Thực</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tuyến đường</th>
+            <th>Ô tô</th>
+            <th>Xe máy</th>
+            <th>Tổng</th>
+            <th>Tốc độ ô tô</th>
+            <th>Tốc độ xe máy</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in roads_sorted %}
+          <tr>
+            <td class="road-name">{{ r.road }}</td>
+            <td class="num">{{ r.count_car }}</td>
+            <td class="num">{{ r.count_motor }}</td>
+            <td class="num" style="font-size:15px">{{ r.count_total }}</td>
+            <td class="num {% if r.speed_car == 0 %}zero{% endif %}">
+              {{ r.speed_car }} km/h
+            </td>
+            <td class="num {% if r.speed_motor == 0 %}zero{% endif %}">
+              {{ r.speed_motor }} km/h
+            </td>
+            <td>
+              {% set d = r.density_label %}
+              {% if d == "Tắc nghẽn" %}
+                <span class="badge badge-tac">{{ d }}</span>
+              {% elif d == "Đông đúc" %}
+                <span class="badge badge-c2">{{ d }}</span>
+              {% elif d == "Đông đúc nhẹ" %}
+                <span class="badge badge-c1">{{ d }}</span>
+              {% else %}
+                <span class="badge badge-v">{{ d }}</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Violation table -->
+  <div class="section">
+    <div class="section-title">⚠️ Vi Phạm Giao Thông — {{ period_hours }} Giờ Qua</div>
+    {% if has_db_data %}
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tuyến đường</th>
+            <th>Vượt tốc độ</th>
+            <th>Vượt đèn đỏ</th>
+            <th>Không đội mũ</th>
+            <th>Tổng vi phạm</th>
+            <th>Số snapshot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in roads|sort(attribute='total_all_viol', reverse=True) %}
+          <tr>
+            <td class="road-name">{{ r.road }}</td>
+            <td><span class="{% if r.total_violation > 0 %}viol-num{% else %}zero{% endif %}">{{ r.total_violation }}</span></td>
+            <td><span class="{% if r.total_red_light > 0 %}viol-num{% else %}zero{% endif %}">{{ r.total_red_light }}</span></td>
+            <td><span class="{% if r.total_no_helmet > 0 %}viol-num{% else %}zero{% endif %}">{{ r.total_no_helmet }}</span></td>
+            <td style="font-size:16px"><strong class="{% if r.total_all_viol > 0 %}viol-num{% else %}zero{% endif %}">{{ r.total_all_viol }}</strong></td>
+            <td class="zero">{{ r.records }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:10px">
+      Chưa có dữ liệu lịch sử — cv-service cần chạy ít nhất 30 giây để ghi snapshot đầu tiên.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Ranking -->
+  {% if has_db_data %}
+  <div class="section">
+    <div class="section-title">🏆 Xếp Hạng Vi Phạm</div>
+    <div class="ranking-list">
+      {% for r in roads|sort(attribute='total_all_viol', reverse=True) %}
+      <div class="ranking-item">
+        <div class="rank-num rank-{{ loop.index }}">{{ loop.index }}</div>
+        <div class="rank-info">
+          <div class="rank-road">{{ r.road }}</div>
+          <div class="rank-detail">
+            Tốc độ: {{ r.total_violation }} · Đèn đỏ: {{ r.total_red_light }} · Không mũ: {{ r.total_no_helmet }}
+          </div>
+        </div>
+        <div class="rank-viol">{{ r.total_all_viol }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Footer -->
+  <div class="report-footer">
+    <span>📍 Hệ thống giám sát giao thông thông minh · Hà Nội</span>
+    <span>Báo cáo tự động · {{ generated_at }}</span>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+const COLORS_BG   = ['#3b82f633','#22c55e33','#f9731633','#a78bfa33','#ec489933'];
+const COLORS_LINE = ['#3b82f6',  '#22c55e',  '#f97316',  '#a78bfa',  '#ec4899' ];
+const ROADS = {{ roads|map(attribute='road')|list|tojson }};
+
+// Density chart
+new Chart(document.getElementById('densityChart'), {
+  type: 'bar',
+  data: {
+    labels: ROADS,
+    datasets: [
+      {
+        label: 'Ô tô',
+        data: {{ roads|map(attribute='count_car')|list|tojson }},
+        backgroundColor: '#3b82f688', borderColor:'#3b82f6', borderWidth:1,
+      },
+      {
+        label: 'Xe máy',
+        data: {{ roads|map(attribute='count_motor')|list|tojson }},
+        backgroundColor: '#22c55e88', borderColor:'#22c55e', borderWidth:1,
+      }
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:11} } } },
+    scales:{
+      x:{ ticks:{ color:'#64748b', font:{size:10} }, grid:{ color:'#1e2130' } },
+      y:{ ticks:{ color:'#64748b' }, grid:{ color:'#1e2130' }, beginAtZero:true }
+    }
+  }
+});
+
+// Violation chart
+new Chart(document.getElementById('violChart'), {
+  type: 'bar',
+  data: {
+    labels: ROADS,
+    datasets: [
+      { label:'Vượt tốc độ', data:{{ roads|map(attribute='total_violation')|list|tojson }}, backgroundColor:'#ef444488', borderColor:'#ef4444', borderWidth:1 },
+      { label:'Vượt đèn đỏ', data:{{ roads|map(attribute='total_red_light')|list|tojson }}, backgroundColor:'#f9731688', borderColor:'#f97316', borderWidth:1 },
+      { label:'Không đội mũ',data:{{ roads|map(attribute='total_no_helmet')|list|tojson }}, backgroundColor:'#a78bfa88', borderColor:'#a78bfa', borderWidth:1 },
+    ]
+  },
+  options: {
+    responsive:true, maintainAspectRatio:true,
+    plugins:{ legend:{ labels:{ color:'#94a3b8', font:{size:11} } } },
+    scales:{
+      x:{ ticks:{ color:'#64748b', font:{size:10} }, grid:{ color:'#1e2130' } },
+      y:{ ticks:{ color:'#64748b' }, grid:{ color:'#1e2130' }, beginAtZero:true }
+    }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV Module Test</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0f1117; color:#e2e8f0; font-family:'Segoe UI',sans-serif; min-height:100vh; }
+
+header {
+  background:#1a1d27; border-bottom:1px solid #2d3148;
+  padding:14px 24px; display:flex; align-items:center; gap:12px;
+}
+header h1 { font-size:18px; font-weight:700; color:#7c3aed; }
+header span { font-size:13px; color:#64748b; }
+.back-btn {
+  margin-left:auto; text-decoration:none; font-size:12px;
+  padding:5px 14px; border-radius:6px; background:#1e1b4b; color:#818cf8; border:1px solid #4338ca;
+}
+.back-btn:hover { background:#312e81; }
+
+/* ── Layout ── */
+.page { display:grid; grid-template-columns:380px 1fr; gap:0; min-height:calc(100vh - 53px); }
+
+/* ── Left — video player (fixed) ── */
+.left-panel {
+  background:#13151f; border-right:1px solid #2d3148;
+  padding:20px 16px; display:flex; flex-direction:column; gap:14px;
+  position:sticky; top:0; height:calc(100vh - 53px); overflow-y:auto;
+}
+.left-panel h2 { font-size:13px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:.05em; }
+
+/* Road buttons */
+.road-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.road-btn {
+  padding:8px 6px; border:1px solid #2d3148; background:#1a1d27;
+  color:#94a3b8; border-radius:8px; cursor:pointer; font-size:12px;
+  text-align:center; transition:all .15s; line-height:1.3;
+}
+.road-btn:hover { border-color:#7c3aed; color:#e2e8f0; }
+.road-btn.active { background:#1e1b4b; border-color:#7c3aed; color:#818cf8; font-weight:600; }
+.road-btn.missing { opacity:.4; cursor:not-allowed; }
+
+/* Video player */
+.video-wrap { background:#000; border-radius:8px; overflow:hidden; border:1px solid #2d3148; }
+#main-video { width:100%; max-height:220px; display:block; }
+.vid-placeholder {
+  height:160px; display:flex; align-items:center; justify-content:center;
+  flex-direction:column; gap:8px; color:#475569; font-size:13px;
+}
+.vid-placeholder .icon { font-size:32px; }
+
+/* Seek controls */
+.seek-row { display:flex; align-items:center; gap:8px; }
+#seek-slider {
+  flex:1; -webkit-appearance:none; height:4px; border-radius:2px;
+  background:#2d3148; outline:none; cursor:pointer;
+}
+#seek-slider::-webkit-slider-thumb {
+  -webkit-appearance:none; width:14px; height:14px;
+  border-radius:50%; background:#7c3aed; cursor:pointer;
+}
+.time-badge {
+  font-size:11px; color:#64748b; white-space:nowrap;
+  background:#1a1d27; padding:3px 8px; border-radius:4px;
+  border:1px solid #2d3148; font-family:monospace;
+}
+
+/* Speed + playback */
+.playback-row { display:flex; gap:6px; align-items:center; }
+.play-btn {
+  padding:6px 14px; background:#1e1b4b; border:1px solid #4338ca;
+  color:#818cf8; border-radius:6px; cursor:pointer; font-size:12px;
+}
+.play-btn:hover { background:#312e81; }
+.speed-select {
+  padding:5px 8px; background:#13151f; border:1px solid #2d3148;
+  color:#94a3b8; border-radius:6px; font-size:12px;
+}
+
+/* Canvas hidden (for frame capture) */
+#capture-canvas { display:none; }
+
+/* Current captured frame preview */
+.cap-label { font-size:11px; color:#64748b; font-weight:600; }
+.cap-preview-wrap { position:relative; }
+.cap-preview {
+  width:100%; border-radius:6px; border:1px solid #2d3148; display:none;
+  cursor:crosshair;
+}
+.cap-preview.show { display:block; }
+.cap-empty {
+  height:80px; border:1px dashed #2d3148; border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  color:#475569; font-size:12px;
+}
+.pixel-dot {
+  position:absolute; pointer-events:none; display:none;
+  width:16px; height:16px; margin:-8px 0 0 -8px;
+  border:2px solid #f87171; border-radius:50%; box-shadow:0 0 0 2px #f8717160;
+}
+
+/* Wrong way: two capture slots */
+.two-caps { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.cap-slot { display:flex; flex-direction:column; gap:4px; }
+
+/* Capture button */
+.cap-btn {
+  width:100%; padding:8px; background:#312e81; border:1px solid #4338ca;
+  color:#a5b4fc; border-radius:7px; cursor:pointer; font-size:12px; font-weight:600;
+}
+.cap-btn:hover { background:#3730a3; }
+.cap-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+/* ── Right — modules ── */
+.right-panel { padding:20px 24px; }
+
+/* Tabs */
+.tabs { display:flex; gap:0; border-bottom:1px solid #2d3148; margin-bottom:20px; overflow-x:auto; }
+.tab-btn {
+  padding:10px 20px; border:none; cursor:pointer; font-size:13px; font-weight:500;
+  background:transparent; color:#64748b; border-bottom:2px solid transparent;
+  transition:all .15s; white-space:nowrap;
+}
+.tab-btn.active { color:#818cf8; border-bottom-color:#7c3aed; }
+.tab-btn:hover:not(.active) { color:#94a3b8; }
+
+/* Panels */
+.panel { display:none; }
+.panel.active { display:block; }
+
+/* Module header */
+.mod-header {
+  background:#1a1d27; border:1px solid #2d3148; border-radius:10px;
+  padding:14px 18px; margin-bottom:16px; display:flex; gap:14px; align-items:flex-start;
+}
+.mod-icon { width:42px; height:42px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+.icon-v { background:#1e1b4b; } .icon-h { background:#14532d; }
+.icon-r { background:#450a0a; } .icon-w { background:#451a03; }
+.mod-header h2 { font-size:15px; font-weight:700; margin-bottom:3px; }
+.mod-header p { font-size:12px; color:#94a3b8; line-height:1.6; }
+.tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.tag { font-size:10px; padding:2px 7px; border-radius:4px; background:#1e2130; color:#64748b; border:1px solid #2d3148; }
+
+/* Test button */
+.test-btn {
+  width:100%; padding:11px; background:#7c3aed; color:#fff; border:none;
+  border-radius:8px; font-size:14px; font-weight:700; cursor:pointer; transition:all .15s;
+  margin-bottom:14px;
+}
+.test-btn:hover { background:#6d28d9; }
+.test-btn:disabled { background:#312e81; color:#64748b; cursor:not-allowed; }
+.test-btn.running { background:#4338ca; }
+
+/* Result area */
+.result-card { background:#1a1d27; border:1px solid #2d3148; border-radius:10px; overflow:hidden; }
+.result-header { padding:10px 14px; border-bottom:1px solid #2d3148; font-size:12px; font-weight:600; color:#64748b; }
+.result-img-wrap { padding:14px; }
+.result-img { width:100%; border-radius:6px; display:none; border:1px solid #2d3148; }
+.result-img.show { display:block; }
+.result-empty { height:160px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#475569; font-size:13px; }
+.result-empty .big { font-size:28px; }
+
+/* Stats */
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(80px,1fr)); gap:8px; padding:0 14px 14px; }
+.stat { background:#13151f; border:1px solid #2d3148; border-radius:7px; padding:10px; text-align:center; }
+.stat-val { font-size:22px; font-weight:700; margin-bottom:2px; }
+.stat-lbl { font-size:10px; color:#64748b; }
+.c-blue { color:#60a5fa; } .c-red { color:#f87171; } .c-green { color:#4ade80; }
+.c-yellow { color:#fbbf24; } .c-purple { color:#a78bfa; }
+
+/* JSON */
+.json-toggle {
+  width:100%; padding:7px 14px; background:#13151f; border:none;
+  border-top:1px solid #2d3148; color:#64748b; font-size:11px; cursor:pointer; text-align:left;
+}
+.json-toggle:hover { color:#94a3b8; }
+.json-box {
+  background:#0d0f18; padding:12px 14px; font-family:Consolas,monospace;
+  font-size:11px; color:#94a3b8; max-height:180px; overflow-y:auto;
+  white-space:pre-wrap; word-break:break-all; display:none;
+  border-top:1px solid #2d3148;
+}
+.json-box.show { display:block; }
+
+/* Error */
+.err-msg {
+  background:#450a0a; border:1px solid #7f1d1d; color:#fca5a5;
+  padding:9px 14px; border-radius:7px; font-size:12px; margin-bottom:12px; display:none;
+}
+.err-msg.show { display:block; }
+
+/* Red light pixel info */
+.pixel-info { font-size:12px; color:#64748b; margin-bottom:10px; padding:8px 12px; background:#13151f; border-radius:6px; border:1px solid #2d3148; }
+.pixel-info span { color:#818cf8; font-weight:600; }
+
+/* Guide */
+.guide { background:#1a1d27; border:1px solid #2d3148; border-radius:10px; margin-top:14px; overflow:hidden; }
+.guide-hdr { padding:12px 16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:600; color:#64748b; user-select:none; }
+.guide-hdr:hover { color:#e2e8f0; }
+.guide-body { display:none; padding:0 16px 16px; }
+.guide-body.open { display:block; }
+.guide-step { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid #1e2130; }
+.guide-step:last-child { border-bottom:none; }
+.step-n { width:24px; height:24px; border-radius:50%; background:#1e1b4b; color:#818cf8; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.guide-step h4 { font-size:12px; color:#e2e8f0; margin-bottom:3px; }
+.guide-step p { font-size:11px; color:#64748b; line-height:1.6; }
+.guide-step code { background:#0d0f18; color:#a78bfa; padding:1px 4px; border-radius:3px; font-family:Consolas,monospace; font-size:11px; }
+
+/* Direction picker (wrong way) */
+.dir-row { display:flex; gap:6px; margin-bottom:12px; }
+.dir-btn { flex:1; padding:9px 4px; border:1px solid #2d3148; background:#13151f; color:#64748b; border-radius:8px; cursor:pointer; font-size:15px; text-align:center; transition:all .15s; }
+.dir-btn small { display:block; font-size:10px; margin-top:2px; }
+.dir-btn.sel { background:#1e1b4b; border-color:#7c3aed; color:#818cf8; }
+
+/* Hint */
+.hint { background:#1e1b4b22; border:1px solid #4338ca33; border-radius:7px; padding:9px 12px; font-size:11px; color:#818cf8; margin-bottom:12px; }
+
+@media(max-width:900px){
+  .page { grid-template-columns:1fr; }
+  .left-panel { position:static; height:auto; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧪 CV Module Test</h1>
+  <span>Chọn video → tua frame → test từng module</span>
+  <a class="back-btn" href="/ui">← Dashboard</a>
+</header>
+
+<div class="page">
+
+<!-- ════════════════════════════ LEFT — VIDEO PLAYER ═══════════════════════ -->
+<div class="left-panel">
+  <h2>🎬 Video Test</h2>
+
+  <!-- Road selector -->
+  <div>
+    <div style="font-size:11px;color:#475569;margin-bottom:6px;">Chọn đường:</div>
+    <div class="road-grid" id="road-grid">
+      <!-- filled by JS -->
+    </div>
+  </div>
+
+  <!-- Player -->
+  <div class="video-wrap" id="vid-wrap">
+    <div class="vid-placeholder" id="vid-placeholder">
+      <span class="icon">🎥</span>
+      <span>Chọn 1 đường bên trên</span>
+    </div>
+    <video id="main-video" preload="metadata" style="display:none"></video>
+  </div>
+
+  <!-- Seek -->
+  <div id="seek-section" style="display:none">
+    <div class="seek-row">
+      <input type="range" id="seek-slider" min="0" step="0.033" value="0">
+      <span class="time-badge" id="time-disp">0:00 / 0:00</span>
+    </div>
+    <div class="playback-row" style="margin-top:6px">
+      <button class="play-btn" id="play-btn" onclick="togglePlay()">▶ Play</button>
+      <select class="speed-select" id="speed-sel" onchange="setSpeed(this.value)">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select>
+      <span style="font-size:11px;color:#475569;margin-left:4px;">← → tua 1 frame</span>
+    </div>
+  </div>
+
+  <canvas id="capture-canvas"></canvas>
+
+  <!-- ── Capture slots per module ── -->
+
+  <!-- Vehicle / Helmet / Red Light: 1 frame -->
+  <div id="cap-single" style="display:none">
+    <div class="cap-label">Frame đã chụp:</div>
+    <div class="cap-preview-wrap">
+      <img class="cap-preview" id="cap-img-single" alt="captured">
+      <div class="pixel-dot" id="red-dot"></div>
+      <div class="cap-empty" id="cap-empty-single">Chưa chụp frame nào</div>
+    </div>
+    <button class="cap-btn" id="cap-btn-single" onclick="captureFrame('single')" style="margin-top:6px">
+      📷 Chụp frame hiện tại
+    </button>
+  </div>
+
+  <!-- Wrong Way: 2 frames -->
+  <div id="cap-double" style="display:none">
+    <div class="cap-label" style="margin-bottom:6px">Chụp 2 frame:</div>
+    <div class="two-caps">
+      <div class="cap-slot">
+        <div style="font-size:10px;color:#64748b">Frame 1 (T)</div>
+        <div class="cap-preview-wrap">
+          <img class="cap-preview" id="cap-img-f1" alt="f1">
+          <div class="cap-empty" id="cap-empty-f1" style="height:60px;font-size:11px">Chưa chụp</div>
+        </div>
+        <button class="cap-btn" onclick="captureFrame('f1')" style="margin-top:4px;font-size:11px">📷 Chụp F1</button>
+      </div>
+      <div class="cap-slot">
+        <div style="font-size:10px;color:#64748b">Frame 2 (T+N)</div>
+        <div class="cap-preview-wrap">
+          <img class="cap-preview" id="cap-img-f2" alt="f2">
+          <div class="cap-empty" id="cap-empty-f2" style="height:60px;font-size:11px">Chưa chụp</div>
+        </div>
+        <button class="cap-btn" onclick="captureFrame('f2')" style="margin-top:4px;font-size:11px">📷 Chụp F2</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════ RIGHT — MODULES ═══════════════════════════ -->
+<div class="right-panel">
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('vehicle',this)">🚗 Vehicle Detection</button>
+    <button class="tab-btn" onclick="switchTab('helmet',this)">⛑️ Helmet</button>
+    <button class="tab-btn" onclick="switchTab('redlight',this)">🔴 Red Light</button>
+    <button class="tab-btn" onclick="switchTab('wrongway',this)">↩️ Wrong Way</button>
+  </div>
+
+  <!-- ── VEHICLE ── -->
+  <div id="panel-vehicle" class="panel active">
+    <div class="mod-header">
+      <div class="mod-icon icon-v">🚗</div>
+      <div>
+        <h2>Vehicle Detection</h2>
+        <p>YOLOv8s detect xe — không cần training. Chọn video → tua đến frame có nhiều xe → chụp → test.</p>
+        <div class="tags">
+          <span class="tag">yolov8s.pt pretrained COCO</span>
+          <span class="tag">car · motorcycle · bus · truck</span>
+        </div>
+      </div>
+    </div>
+    <div class="hint">💡 Tua video đến vị trí có nhiều xe → nhấn <strong>📷 Chụp frame</strong> bên trái → nhấn Test</div>
+    <div class="err-msg" id="veh-err"></div>
+    <button class="test-btn" id="veh-btn" onclick="testVehicle()">▶ Chạy Vehicle Detection</button>
+
+    <div class="result-card">
+      <div class="result-header">Kết quả</div>
+      <div class="result-img-wrap">
+        <div class="result-empty" id="veh-empty"><span class="big">🚦</span>Chụp frame rồi nhấn Test</div>
+        <img class="result-img" id="veh-rimg" alt="result">
+      </div>
+      <div class="stats-grid" id="veh-stats" style="display:none">
+        <div class="stat"><div class="stat-val c-purple" id="veh-total">0</div><div class="stat-lbl">Tổng xe</div></div>
+        <div class="stat"><div class="stat-val c-blue" id="veh-car">0</div><div class="stat-lbl">Ô tô</div></div>
+        <div class="stat"><div class="stat-val c-red" id="veh-moto">0</div><div class="stat-lbl">Xe máy</div></div>
+        <div class="stat"><div class="stat-val c-green" id="veh-bus">0</div><div class="stat-lbl">Xe buýt</div></div>
+        <div class="stat"><div class="stat-val c-yellow" id="veh-truck">0</div><div class="stat-lbl">Xe tải</div></div>
+      </div>
+      <button class="json-toggle" id="veh-jtog" onclick="toggleJson('veh-json','veh-jtog')" style="display:none">▸ JSON raw</button>
+      <pre class="json-box" id="veh-json"></pre>
+    </div>
+
+    <div class="guide">
+      <div class="guide-hdr" onclick="toggleGuide('g-veh')">📖 Hướng dẫn <span id="g-veh-arr">▸</span></div>
+      <div class="guide-body" id="g-veh">
+        <div class="guide-step"><div class="step-n">1</div><div><h4>Chọn video</h4><p>Click tên đường ở panel trái — video load tự động từ server, không cần upload.</p></div></div>
+        <div class="guide-step"><div class="step-n">2</div><div><h4>Tua đến frame muốn test</h4><p>Kéo thanh seek hoặc nhấn Play → dừng ở frame nhiều xe. Dùng nút ← → để tua từng frame chính xác.</p></div></div>
+        <div class="guide-step"><div class="step-n">3</div><div><h4>Chụp frame</h4><p>Nhấn <strong>📷 Chụp frame hiện tại</strong> ở panel trái — ảnh preview hiện ra.</p></div></div>
+        <div class="guide-step"><div class="step-n">4</div><div><h4>Đọc kết quả</h4><p>Box <strong style="color:#60a5fa">xanh dương</strong>=car, <strong style="color:#f87171">đỏ</strong>=motorcycle, <strong style="color:#4ade80">xanh lá</strong>=bus, <strong style="color:#60d4d4">ngọc</strong>=truck. Số sau = confidence.</p></div></div>
+        <div class="guide-step"><div class="step-n">5</div><div><h4>Nếu lỗi model</h4><p>Kiểm tra <code>MODEL_PATH</code> trong <code>cv-service/.env</code> — phải trỏ đúng file <code>yolov8s.pt</code>.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HELMET ── -->
+  <div id="panel-helmet" class="panel">
+    <div class="mod-header">
+      <div class="mod-icon icon-h">⛑️</div>
+      <div>
+        <h2>Helmet Detection</h2>
+        <p>Phát hiện không đội mũ bảo hiểm: YOLOv8s tìm xe máy → crop nửa đầu → helmet model kiểm tra. Class 3 = no_helmet.</p>
+        <div class="tags">
+          <span class="tag">helmet_model.pt đã train</span>
+          <span class="tag">2-stage pipeline</span>
+        </div>
+      </div>
+    </div>
+    <div class="hint">💡 Chọn frame có xe máy rõ ràng, thấy được người ngồi (góc camera không quá thấp)</div>
+    <div class="err-msg" id="hel-err"></div>
+    <button class="test-btn" id="hel-btn" onclick="testHelmet()">▶ Chạy Helmet Check</button>
+
+    <div class="result-card">
+      <div class="result-header">Kết quả</div>
+      <div class="result-img-wrap">
+        <div class="result-empty" id="hel-empty"><span class="big">⛑️</span>Chụp frame rồi nhấn Test</div>
+        <img class="result-img" id="hel-rimg" alt="result">
+      </div>
+      <div class="stats-grid" id="hel-stats" style="display:none">
+        <div class="stat"><div class="stat-val c-purple" id="hel-total">0</div><div class="stat-lbl">Xe máy</div></div>
+        <div class="stat"><div class="stat-val c-green" id="hel-ok">0</div><div class="stat-lbl">Có mũ</div></div>
+        <div class="stat"><div class="stat-val c-red" id="hel-no">0</div><div class="stat-lbl">Không mũ</div></div>
+      </div>
+      <button class="json-toggle" id="hel-jtog" onclick="toggleJson('hel-json','hel-jtog')" style="display:none">▸ JSON raw</button>
+      <pre class="json-box" id="hel-json"></pre>
+    </div>
+
+    <div class="guide">
+      <div class="guide-hdr" onclick="toggleGuide('g-hel')">📖 Hướng dẫn <span id="g-hel-arr">▸</span></div>
+      <div class="guide-body" id="g-hel">
+        <div class="guide-step"><div class="step-n">1</div><div><h4>Chọn frame có xe máy</h4><p>Tìm frame camera nhìn rõ người ngồi xe máy — người phải chiếm ít nhất ~50px chiều cao trong frame.</p></div></div>
+        <div class="guide-step"><div class="step-n">2</div><div><h4>Quy trình tự động</h4><p>Backend làm 2 bước: (1) YOLOv8s tìm xe máy, (2) crop nửa trên mỗi xe → <code>helmet_model.pt</code> detect. Class 3 = no_helmet.</p></div></div>
+        <div class="guide-step"><div class="step-n">3</div><div><h4>Đọc kết quả</h4><p><strong style="color:#f87171">Đỏ = NO HELMET</strong> (vi phạm), <strong style="color:#4ade80">Xanh = HELMET OK</strong>. Đường kẻ ngang = ranh giới crop phần đầu người lái.</p></div></div>
+        <div class="guide-step"><div class="step-n">4</div><div><h4>Lỗi helmet model</h4><p>Kiểm tra <code>HELMET_MODEL_PATH</code> trong <code>.env</code> — file <code>helmet_best.pt</code> phải tồn tại.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RED LIGHT ── -->
+  <div id="panel-redlight" class="panel">
+    <div class="mod-header">
+      <div class="mod-icon icon-r">🔴</div>
+      <div>
+        <h2>Red Light Detection</h2>
+        <p>Không cần model — pixel sampling tại tọa độ đèn: R&gt;150 AND G&lt;80 AND B&lt;80 = đèn đỏ. Dùng để tìm đúng tọa độ (X,Y) cho từng video.</p>
+        <div class="tags">
+          <span class="tag">Không cần model</span>
+          <span class="tag">Pixel sampling BGR</span>
+        </div>
+      </div>
+    </div>
+    <div class="hint">💡 Tua đến lúc đèn đỏ đang sáng → chụp frame → click vào đèn trên ảnh preview bên trái → Test</div>
+    <div class="pixel-info" id="red-pixel-info">Click vào vị trí đèn trên ảnh preview (panel trái) để lấy tọa độ — Hiện tại: X = <span id="red-x-val">—</span>, Y = <span id="red-y-val">—</span></div>
+    <div class="err-msg" id="red-err"></div>
+    <button class="test-btn" id="red-btn" onclick="testRedLight()">▶ Kiểm tra đèn</button>
+
+    <div class="result-card">
+      <div class="result-header">Kết quả</div>
+      <div class="result-img-wrap">
+        <div class="result-empty" id="red-empty"><span class="big">🚦</span>Chụp frame + click đèn rồi nhấn Test</div>
+        <img class="result-img" id="red-rimg" alt="result">
+      </div>
+      <div class="stats-grid" id="red-stats" style="display:none">
+        <div class="stat" id="red-status-card"><div class="stat-val" id="red-icon" style="font-size:30px">—</div><div class="stat-lbl" id="red-lbl">Chờ</div></div>
+        <div class="stat"><div class="stat-val c-red" id="red-r">—</div><div class="stat-lbl">R</div></div>
+        <div class="stat"><div class="stat-val c-green" id="red-g">—</div><div class="stat-lbl">G</div></div>
+        <div class="stat"><div class="stat-val c-blue" id="red-b">—</div><div class="stat-lbl">B</div></div>
+      </div>
+      <button class="json-toggle" id="red-jtog" onclick="toggleJson('red-json','red-jtog')" style="display:none">▸ JSON raw</button>
+      <pre class="json-box" id="red-json"></pre>
+    </div>
+
+    <div class="guide">
+      <div class="guide-hdr" onclick="toggleGuide('g-red')">📖 Hướng dẫn <span id="g-red-arr">▸</span></div>
+      <div class="guide-body" id="g-red">
+        <div class="guide-step"><div class="step-n">1</div><div><h4>Tua đến frame đèn đỏ</h4><p>Tua video đến đúng lúc đèn tín hiệu đang bật đỏ — đèn phải thấy rõ trên frame.</p></div></div>
+        <div class="guide-step"><div class="step-n">2</div><div><h4>Chụp frame + click đèn</h4><p>Nhấn 📷 Chụp. Sau đó <strong>click trực tiếp lên vị trí đèn đỏ</strong> trong ảnh preview bên trái — vòng tròn đỏ xuất hiện tại điểm click.</p></div></div>
+        <div class="guide-step"><div class="step-n">3</div><div><h4>Đọc kết quả</h4><p>Hệ thống lấy màu vùng 5×5px quanh điểm click. 🔴 = R&gt;150, G&lt;80, B&lt;80. Thử click vào nhiều điểm trên bóng đèn cho đến khi ra 🔴.</p></div></div>
+        <div class="guide-step"><div class="step-n">4</div><div><h4>Ghi tọa độ vào config</h4><p>Sau khi tìm được (X,Y) chính xác, điền vào <code>config.py</code>: <code>get_traffic_light_config()</code> → <code>"Đường Láng": &#123;"light_pixel": (X, Y), "stop_line_y": ?&#125;</code></p></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── WRONG WAY ── -->
+  <div id="panel-wrongway" class="panel">
+    <div class="mod-header">
+      <div class="mod-icon icon-w">↩️</div>
+      <div>
+        <h2>Wrong Way Detection</h2>
+        <p>Chụp 2 frame cách nhau ~1–2 giây từ cùng video → detect xe ở cả 2 frame → match nearest-center → tính vector → so sánh chiều hợp lệ.</p>
+        <div class="tags">
+          <span class="tag">Không cần model riêng</span>
+          <span class="tag">YOLOv8s + dot product</span>
+        </div>
+      </div>
+    </div>
+    <div class="hint">💡 Chụp Frame 1, tua thêm ~1–2s, chụp Frame 2. Chọn chiều xe đang đi trong video.</div>
+
+    <div style="margin-bottom:12px">
+      <div style="font-size:12px;color:#64748b;margin-bottom:6px;font-weight:600;">Chiều đi hợp lệ:</div>
+      <div class="dir-row" id="dir-row">
+        <button class="dir-btn" onclick="setDir('up',this)">↑<small>Lên</small></button>
+        <button class="dir-btn sel" onclick="setDir('down',this)">↓<small>Xuống</small></button>
+        <button class="dir-btn" onclick="setDir('left',this)">←<small>Trái</small></button>
+        <button class="dir-btn" onclick="setDir('right',this)">→<small>Phải</small></button>
+      </div>
+    </div>
+
+    <div class="err-msg" id="ww-err"></div>
+    <button class="test-btn" id="ww-btn" onclick="testWrongWay()">▶ Kiểm tra ngược chiều</button>
+
+    <div class="result-card">
+      <div class="result-header">Kết quả (annotated trên Frame 2)</div>
+      <div class="result-img-wrap">
+        <div class="result-empty" id="ww-empty"><span class="big">↩️</span>Chụp cả 2 frame rồi nhấn Test</div>
+        <img class="result-img" id="ww-rimg" alt="result">
+      </div>
+      <div class="stats-grid" id="ww-stats" style="display:none">
+        <div class="stat"><div class="stat-val c-purple" id="ww-dir">—</div><div class="stat-lbl">Chiều hợp lệ</div></div>
+        <div class="stat"><div class="stat-val c-green" id="ww-ok">0</div><div class="stat-lbl">Đúng chiều</div></div>
+        <div class="stat"><div class="stat-val c-red" id="ww-wrong">0</div><div class="stat-lbl">Ngược chiều</div></div>
+      </div>
+      <button class="json-toggle" id="ww-jtog" onclick="toggleJson('ww-json','ww-jtog')" style="display:none">▸ JSON raw</button>
+      <pre class="json-box" id="ww-json"></pre>
+    </div>
+
+    <div class="guide">
+      <div class="guide-hdr" onclick="toggleGuide('g-ww')">📖 Hướng dẫn <span id="g-ww-arr">▸</span></div>
+      <div class="guide-body" id="g-ww">
+        <div class="guide-step"><div class="step-n">1</div><div><h4>Chụp Frame 1</h4><p>Tua video đến frame có xe di chuyển rõ ràng → nhấn <strong>📷 Chụp F1</strong> ở panel trái.</p></div></div>
+        <div class="guide-step"><div class="step-n">2</div><div><h4>Chụp Frame 2</h4><p>Tua thêm ~1–2 giây (xe đã di chuyển đáng kể) → nhấn <strong>📷 Chụp F2</strong>. Hai frame phải từ cùng camera.</p></div></div>
+        <div class="guide-step"><div class="step-n">3</div><div><h4>Chọn chiều hợp lệ</h4><p>Quan sát video — xe đi theo hướng nào trong khung hình? Nếu từ trên xuống chọn ↓, nếu từ trái sang phải chọn →.</p></div></div>
+        <div class="guide-step"><div class="step-n">4</div><div><h4>Ghi vector vào config</h4><p>Khi chiều đúng được xác nhận, điền vào <code>VALID_DIRECTIONS</code> trong <code>config.py</code>. ↓=<code>(0,1)</code>, ↑=<code>(0,-1)</code>, →=<code>(1,0)</code>, ←=<code>(-1,0)</code>.</p></div></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /right-panel -->
+</div><!-- /page -->
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+// State
+// ══════════════════════════════════════════════════════════════════════════════
+let currentTab   = 'vehicle';
+let capturedBlob = { single: null, f1: null, f2: null };
+let redPixel     = { x: null, y: null };
+let selectedDir  = 'down';
+
+const video   = document.getElementById('main-video');
+const canvas  = document.getElementById('capture-canvas');
+const slider  = document.getElementById('seek-slider');
+const timeEl  = document.getElementById('time-disp');
+const playBtn = document.getElementById('play-btn');
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Load video list from server
+// ══════════════════════════════════════════════════════════════════════════════
+async function loadVideoList() {
+  try {
+    const res  = await fetch('/api/v1/test/videos');
+    const data = await res.json();
+    const grid = document.getElementById('road-grid');
+    grid.innerHTML = '';
+    data.videos.forEach(v => {
+      const btn = document.createElement('button');
+      btn.className = 'road-btn' + (v.exists ? '' : ' missing');
+      btn.textContent = v.name;
+      btn.title = v.exists ? v.filename : 'File không tồn tại';
+      if (v.exists) btn.onclick = () => loadVideo(v.url, v.name, btn);
+      grid.appendChild(btn);
+    });
+  } catch(e) {
+    document.getElementById('road-grid').innerHTML =
+      '<span style="color:#f87171;font-size:12px">Không load được danh sách video</span>';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Video player
+// ══════════════════════════════════════════════════════════════════════════════
+function loadVideo(url, name, btn) {
+  document.querySelectorAll('.road-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  document.getElementById('vid-placeholder').style.display = 'none';
+  video.style.display = 'block';
+  video.src = url;
+  video.load();
+
+  // Reset captures
+  capturedBlob = { single: null, f1: null, f2: null };
+  resetCapPreviews();
+}
+
+video.addEventListener('loadedmetadata', () => {
+  slider.max   = video.duration;
+  slider.value = 0;
+  timeEl.textContent = `0:00 / ${fmt(video.duration)}`;
+  document.getElementById('seek-section').style.display = 'block';
+  updateCapSlots();
+});
+
+video.addEventListener('timeupdate', () => {
+  if (!video.seeking) slider.value = video.currentTime;
+  timeEl.textContent = `${fmt(video.currentTime)} / ${fmt(video.duration)}`;
+});
+
+slider.addEventListener('input', () => {
+  video.currentTime = parseFloat(slider.value);
+});
+
+function togglePlay() {
+  if (video.paused) { video.play(); playBtn.textContent = '⏸ Pause'; }
+  else              { video.pause(); playBtn.textContent = '▶ Play'; }
+}
+video.addEventListener('ended', () => { playBtn.textContent = '▶ Play'; });
+
+function setSpeed(v) { video.playbackRate = parseFloat(v); }
+
+// Frame-step with arrow keys
+document.addEventListener('keydown', e => {
+  if (!video.src) return;
+  if (e.key === 'ArrowRight') { video.pause(); video.currentTime += 1/30; }
+  if (e.key === 'ArrowLeft')  { video.pause(); video.currentTime -= 1/30; }
+});
+
+function fmt(s) {
+  if (isNaN(s)) return '0:00';
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return `${m}:${sec.toString().padStart(2,'0')}`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Frame capture
+// ══════════════════════════════════════════════════════════════════════════════
+function captureFrame(slot) {
+  if (!video.src || video.readyState < 2) {
+    alert('Chọn video trước'); return;
+  }
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+
+  canvas.toBlob(blob => {
+    capturedBlob[slot] = blob;
+    const url = URL.createObjectURL(blob);
+
+    if (slot === 'single') {
+      const img = document.getElementById('cap-img-single');
+      img.src = url;
+      img.classList.add('show');
+      document.getElementById('cap-empty-single').style.display = 'none';
+      // Reset pixel selection for red light
+      redPixel = { x: null, y: null };
+      document.getElementById('red-dot').style.display = 'none';
+      document.getElementById('red-x-val').textContent = '—';
+      document.getElementById('red-y-val').textContent = '—';
+    } else {
+      const img = document.getElementById('cap-img-' + slot);
+      img.src = url;
+      img.classList.add('show');
+      document.getElementById('cap-empty-' + slot).style.display = 'none';
+    }
+  }, 'image/jpeg', 0.92);
+}
+
+function resetCapPreviews() {
+  ['single','f1','f2'].forEach(s => {
+    const img = document.getElementById('cap-img-' + s);
+    if (img) { img.src = ''; img.classList.remove('show'); }
+  });
+  document.getElementById('cap-empty-single') && (document.getElementById('cap-empty-single').style.display = 'flex');
+  document.getElementById('cap-empty-f1')     && (document.getElementById('cap-empty-f1').style.display = 'flex');
+  document.getElementById('cap-empty-f2')     && (document.getElementById('cap-empty-f2').style.display = 'flex');
+  document.getElementById('red-dot').style.display = 'none';
+  redPixel = { x: null, y: null };
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Red light — click on preview image to pick pixel
+// ══════════════════════════════════════════════════════════════════════════════
+document.getElementById('cap-img-single').addEventListener('click', e => {
+  if (currentTab !== 'redlight') return;
+  const img   = e.currentTarget;
+  const rect  = img.getBoundingClientRect();
+  const scaleX = img.naturalWidth  / img.clientWidth;
+  const scaleY = img.naturalHeight / img.clientHeight;
+  redPixel.x = Math.round((e.clientX - rect.left) * scaleX);
+  redPixel.y = Math.round((e.clientY - rect.top)  * scaleY);
+
+  document.getElementById('red-x-val').textContent = redPixel.x;
+  document.getElementById('red-y-val').textContent = redPixel.y;
+
+  const dot = document.getElementById('red-dot');
+  dot.style.display = 'block';
+  dot.style.left    = (e.clientX - rect.left) + 'px';
+  dot.style.top     = (e.clientY - rect.top)  + 'px';
+});
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Tab switching
+// ══════════════════════════════════════════════════════════════════════════════
+function switchTab(name, btn) {
+  currentTab = name;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  updateCapSlots();
+}
+
+function updateCapSlots() {
+  const single = document.getElementById('cap-single');
+  const dbl    = document.getElementById('cap-double');
+  if (currentTab === 'wrongway') {
+    single.style.display = 'none';
+    dbl.style.display    = 'block';
+  } else {
+    single.style.display = 'block';
+    dbl.style.display    = 'none';
+  }
+  // Show capture area only when video loaded
+  if (video.readyState >= 1) {
+    single.style.display = currentTab === 'wrongway' ? 'none' : 'block';
+    dbl.style.display    = currentTab === 'wrongway' ? 'block' : 'none';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Helpers
+// ══════════════════════════════════════════════════════════════════════════════
+function toggleJson(id, togId) {
+  const box = document.getElementById(id);
+  const tog = document.getElementById(togId);
+  box.classList.toggle('show');
+  tog.textContent = box.classList.contains('show') ? '▾ Ẩn JSON' : '▸ JSON raw';
+}
+
+function toggleGuide(id) {
+  const body = document.getElementById(id);
+  const arr  = document.getElementById(id + '-arr');
+  body.classList.toggle('open');
+  arr.textContent = body.classList.contains('open') ? '▾' : '▸';
+}
+
+function showErr(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = '⚠️ ' + msg;
+  el.classList.add('show');
+}
+function clearErr(id) {
+  const el = document.getElementById(id);
+  el.textContent = '';
+  el.classList.remove('show');
+}
+
+function setLoading(btnId, on) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = on;
+  if (on) btn.classList.add('running');
+  else    btn.classList.remove('running');
+}
+
+function showResult(emptyId, imgId, b64) {
+  document.getElementById(emptyId).style.display = 'none';
+  const img = document.getElementById(imgId);
+  img.src = 'data:image/jpeg;base64,' + b64;
+  img.classList.add('show');
+}
+
+function setDir(dir, btn) {
+  selectedDir = dir;
+  document.querySelectorAll('.dir-btn').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 1. Vehicle test
+// ══════════════════════════════════════════════════════════════════════════════
+async function testVehicle() {
+  clearErr('veh-err');
+  if (!capturedBlob.single) { showErr('veh-err', 'Chụp frame trước (panel trái)'); return; }
+  setLoading('veh-btn', true);
+  const fd = new FormData();
+  fd.append('file', capturedBlob.single, 'frame.jpg');
+  try {
+    const res  = await fetch('/api/v1/test/vehicle', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!res.ok) { showErr('veh-err', data.error || res.statusText); return; }
+    showResult('veh-empty','veh-rimg', data.image_b64);
+    document.getElementById('veh-total').textContent = data.total;
+    document.getElementById('veh-car').textContent   = data.count.car   || 0;
+    document.getElementById('veh-moto').textContent  = data.count.motorcycle || 0;
+    document.getElementById('veh-bus').textContent   = data.count.bus   || 0;
+    document.getElementById('veh-truck').textContent = data.count.truck || 0;
+    document.getElementById('veh-stats').style.display = 'grid';
+    document.getElementById('veh-json').textContent = JSON.stringify({total:data.total,count:data.count,detections:data.detections},null,2);
+    document.getElementById('veh-jtog').style.display = 'block';
+  } catch(e) { showErr('veh-err','Lỗi: ' + e.message); }
+  finally    { setLoading('veh-btn', false); }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 2. Helmet test
+// ══════════════════════════════════════════════════════════════════════════════
+async function testHelmet() {
+  clearErr('hel-err');
+  if (!capturedBlob.single) { showErr('hel-err', 'Chụp frame trước'); return; }
+  setLoading('hel-btn', true);
+  const fd = new FormData();
+  fd.append('file', capturedBlob.single, 'frame.jpg');
+  try {
+    const res  = await fetch('/api/v1/test/helmet', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!res.ok) { showErr('hel-err', data.error || res.statusText); return; }
+    showResult('hel-empty','hel-rimg', data.image_b64);
+    document.getElementById('hel-total').textContent = data.total_motorcycle;
+    document.getElementById('hel-ok').textContent    = data.has_helmet;
+    document.getElementById('hel-no').textContent    = data.no_helmet;
+    document.getElementById('hel-stats').style.display = 'grid';
+    document.getElementById('hel-json').textContent = JSON.stringify({no_helmet:data.no_helmet,has_helmet:data.has_helmet,total:data.total_motorcycle},null,2);
+    document.getElementById('hel-jtog').style.display = 'block';
+  } catch(e) { showErr('hel-err','Lỗi: ' + e.message); }
+  finally    { setLoading('hel-btn', false); }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 3. Red light test
+// ══════════════════════════════════════════════════════════════════════════════
+async function testRedLight() {
+  clearErr('red-err');
+  if (!capturedBlob.single) { showErr('red-err','Chụp frame trước'); return; }
+  if (redPixel.x === null)  { showErr('red-err','Click vào vị trí đèn trên ảnh preview (panel trái)'); return; }
+  setLoading('red-btn', true);
+  const fd = new FormData();
+  fd.append('file',    capturedBlob.single, 'frame.jpg');
+  fd.append('pixel_x', redPixel.x);
+  fd.append('pixel_y', redPixel.y);
+  try {
+    const res  = await fetch('/api/v1/test/redlight', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!res.ok) { showErr('red-err', data.error || res.statusText); return; }
+    showResult('red-empty','red-rimg', data.image_b64);
+    document.getElementById('red-icon').textContent = data.is_red ? '🔴' : '🟢';
+    document.getElementById('red-lbl').textContent  = data.is_red ? 'ĐÈN ĐỎ' : 'KHÔNG ĐỎ';
+    document.getElementById('red-r').textContent    = data.rgb.r.toFixed(1);
+    document.getElementById('red-g').textContent    = data.rgb.g.toFixed(1);
+    document.getElementById('red-b').textContent    = data.rgb.b.toFixed(1);
+    document.getElementById('red-stats').style.display = 'grid';
+    document.getElementById('red-json').textContent = JSON.stringify(data,null,2);
+    document.getElementById('red-jtog').style.display = 'block';
+  } catch(e) { showErr('red-err','Lỗi: ' + e.message); }
+  finally    { setLoading('red-btn', false); }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// 4. Wrong way test
+// ══════════════════════════════════════════════════════════════════════════════
+async function testWrongWay() {
+  clearErr('ww-err');
+  if (!capturedBlob.f1) { showErr('ww-err','Chụp Frame 1 trước'); return; }
+  if (!capturedBlob.f2) { showErr('ww-err','Chụp Frame 2 trước'); return; }
+  setLoading('ww-btn', true);
+  const fd = new FormData();
+  fd.append('frame1',    capturedBlob.f1, 'frame1.jpg');
+  fd.append('frame2',    capturedBlob.f2, 'frame2.jpg');
+  fd.append('direction', selectedDir);
+  try {
+    const res  = await fetch('/api/v1/test/wrongway', { method:'POST', body:fd });
+    const data = await res.json();
+    if (!res.ok) { showErr('ww-err', data.error || res.statusText); return; }
+    showResult('ww-empty','ww-rimg', data.image_b64);
+    const arrows = {down:'↓',up:'↑',left:'←',right:'→'};
+    document.getElementById('ww-dir').textContent   = arrows[data.valid_direction] || data.valid_direction;
+    document.getElementById('ww-ok').textContent    = data.ok_count;
+    document.getElementById('ww-wrong').textContent = data.wrong_count;
+    document.getElementById('ww-stats').style.display = 'grid';
+    document.getElementById('ww-json').textContent = JSON.stringify({direction:data.valid_direction,vector:data.valid_direction_vector,ok:data.ok_count,wrong:data.wrong_count,details:data.details},null,2);
+    document.getElementById('ww-jtog').style.display = 'block';
+  } catch(e) { showErr('ww-err','Lỗi: ' + e.message); }
+  finally    { setLoading('ww-btn', false); }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Init
+// ══════════════════════════════════════════════════════════════════════════════
+loadVideoList();
+</script>
+</body>
+</html>

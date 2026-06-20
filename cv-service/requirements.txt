@@ -1,0 +1,15 @@
+numpy
+opencv-python
+cvzone
+torch
+torchvision
+torchaudio
+ultralytics
+lap>=0.5.12
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+motor
+pymongo
+overrides

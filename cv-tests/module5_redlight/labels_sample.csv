@@ -1,0 +1,6 @@
+video_file,timestamp_sec,vehicle_id_approx,crossed_stop_line,light_was_red,is_violation,note
+Ngã Tư Sở.mp4,12,1,1,1,1,xe máy vượt đèn đỏ rõ ràng
+Ngã Tư Sở.mp4,25,2,1,0,0,qua vạch nhưng đèn xanh
+Ngã Tư Sở.mp4,38,3,0,1,0,đèn đỏ nhưng dừng trước vạch
+Ngã Tư Sở.mp4,52,4,1,1,1,ô tô vượt đèn đỏ
+Ngã Tư Sở.mp4,61,5,1,1,1,xe máy thứ 2 vượt

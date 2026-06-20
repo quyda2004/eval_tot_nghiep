@@ -1,0 +1,45 @@
+# Environment files (chứa API keys, credentials)
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Claude memory (personal)
+.claude/
+
+# AI Models (quá lớn, lưu ngoài)
+*.pt
+*.onnx
+*.weights
+
+# Reports output
+report-service/reports/
+
+# Node modules (nếu có)
+node_modules/

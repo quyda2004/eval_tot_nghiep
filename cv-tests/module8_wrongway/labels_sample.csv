@@ -1,0 +1,6 @@
+video_file,timestamp_sec,vehicle_id_approx,is_wrong_way,note
+Đường Láng.mp4,15,1,1,xe máy đi ngược chiều rõ ràng
+Đường Láng.mp4,28,2,0,xe đi đúng chiều
+Đường Láng.mp4,45,3,1,ô tô đi ngược
+Đường Láng.mp4,67,4,0,xe đang rẽ vào ngõ
+Đường Láng.mp4,82,5,1,xe máy ngược chiều

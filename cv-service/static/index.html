@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV Service — Giám sát giao thông</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0f1117; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; min-height: 100vh; }
+
+  header {
+    background: #1a1d27;
+    border-bottom: 1px solid #2d3148;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; color: #7c3aed; }
+  header span { font-size: 13px; color: #64748b; }
+  #db-status {
+    margin-left: auto; font-size: 12px; padding: 4px 10px;
+    border-radius: 20px; font-weight: 600;
+  }
+  .db-ok  { background: #14532d; color: #4ade80; }
+  .db-err { background: #450a0a; color: #f87171; }
+
+  .tabs {
+    display: flex; gap: 6px; padding: 16px 24px 0;
+    border-bottom: 1px solid #1e2130; overflow-x: auto;
+  }
+  .tab-btn {
+    padding: 8px 18px; border-radius: 8px 8px 0 0; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 500; background: #1a1d27; color: #64748b;
+    border: 1px solid #2d3148; border-bottom: none; transition: all .15s;
+  }
+  .tab-btn.active { background: #1e1b4b; color: #818cf8; border-color: #4338ca; }
+  .tab-btn:hover:not(.active) { color: #94a3b8; }
+
+  .main { padding: 24px; display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+
+  /* Video panel */
+  .video-panel { background: #1a1d27; border-radius: 12px; overflow: hidden; border: 1px solid #2d3148; }
+  .video-header { padding: 12px 16px; border-bottom: 1px solid #2d3148; display: flex; align-items: center; gap: 8px; }
+  .road-badge { background: #1e1b4b; color: #818cf8; font-size: 12px; padding: 3px 10px; border-radius: 20px; }
+  .density-badge {
+    margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 600;
+  }
+  .density-v   { background: #14532d; color: #4ade80; }
+  .density-c1  { background: #713f12; color: #fbbf24; }
+  .density-c2  { background: #7c2d12; color: #fb923c; }
+  .density-tac { background: #450a0a; color: #f87171; }
+
+  #video-frame {
+    width: 100%; display: block; background: #000;
+    min-height: 300px; object-fit: contain;
+  }
+  .video-footer { padding: 8px 16px; font-size: 11px; color: #475569; text-align: right; }
+
+  /* Stats panel */
+  .stats-panel { display: flex; flex-direction: column; gap: 16px; }
+
+  .stat-card { background: #1a1d27; border-radius: 12px; padding: 16px; border: 1px solid #2d3148; }
+  .stat-card h3 { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #1e2130; }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-label { font-size: 13px; color: #94a3b8; }
+  .stat-value { font-size: 20px; font-weight: 700; color: #e2e8f0; }
+  .stat-unit  { font-size: 11px; color: #64748b; margin-left: 2px; }
+
+  .violation-card { background: #1a1d27; border-radius: 12px; padding: 16px; border: 1px solid #7c2d12; }
+  .violation-card h3 { font-size: 12px; color: #fb923c; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+  .viol-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #1e2130; }
+  .viol-row:last-child { border-bottom: none; }
+  .viol-label { font-size: 13px; color: #94a3b8; }
+  .viol-value { font-size: 18px; font-weight: 700; color: #f87171; }
+
+  .snapshot-card { background: #1a1d27; border-radius: 12px; padding: 16px; border: 1px solid #2d3148; }
+  .snapshot-card h3 { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+  #snapshot-list { max-height: 160px; overflow-y: auto; }
+  .snap-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 1px solid #1e2130; color: #64748b; }
+  .snap-row:last-child { border-bottom: none; }
+  .snap-row span { color: #94a3b8; }
+  #snapshot-count { font-size: 11px; color: #4ade80; margin-top: 6px; }
+
+  /* Loading — YOLO bounding box style */
+  .loading {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 300px; background: #000;
+  }
+  .bbox-loader {
+    position: relative; width: 120px; height: 80px;
+    animation: bbox-pulse 1.4s ease-in-out infinite;
+  }
+  /* 4 góc của bounding box */
+  .bbox-loader::before, .bbox-loader::after,
+  .bbox-loader .corner-br, .bbox-loader .corner-bl {
+    content: ''; position: absolute; width: 18px; height: 18px;
+    border-color: #00ff41; border-style: solid;
+  }
+  .bbox-loader::before  { top: 0;    left: 0;    border-width: 2px 0 0 2px; }  /* TL */
+  .bbox-loader::after   { top: 0;    right: 0;   border-width: 2px 2px 0 0; }  /* TR */
+  .bbox-loader .corner-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }  /* BR */
+  .bbox-loader .corner-bl { bottom: 0; left: 0;  border-width: 0 0 2px 2px; }  /* BL */
+  /* Label giả YOLO */
+  .bbox-label {
+    position: absolute; top: -20px; left: 0;
+    background: #00ff41; color: #000;
+    font-size: 10px; font-weight: 700; padding: 1px 6px;
+    font-family: monospace; letter-spacing: .5px;
+    animation: bbox-pulse 1.4s ease-in-out infinite;
+  }
+  /* Scan line */
+  .bbox-scan {
+    position: absolute; left: 0; right: 0; height: 1px;
+    background: rgba(0,255,65,.5);
+    animation: scan 1.4s linear infinite;
+  }
+  @keyframes scan {
+    0%   { top: 0; opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+  @keyframes bbox-pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .4; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CV Service</h1>
+  <span>Thu thập dữ liệu giao thông · YOLOv8</span>
+  <span id="db-status" class="db-err">MongoDB: ...</span>
+</header>
+
+<div class="tabs" id="tabs"></div>
+
+<div class="main">
+  <!-- Video -->
+  <div class="video-panel">
+    <div class="video-header">
+      <span class="road-badge" id="road-label">Đang tải...</span>
+      <span class="density-badge density-v" id="density-badge">Thông thoáng</span>
+    </div>
+    <div id="video-wrap">
+      <div class="loading">
+        <div style="position:relative">
+          <div class="bbox-loader">
+            <div class="corner-br"></div>
+            <div class="corner-bl"></div>
+            <div class="bbox-scan"></div>
+          </div>
+          <div class="bbox-label">Detecting...</div>
+        </div>
+      </div>
+    </div>
+    <div class="video-footer">Cập nhật liên tục · 15 FPS</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-panel">
+
+    <div class="stat-card">
+      <h3>Mật độ xe</h3>
+      <div class="stat-row">
+        <span class="stat-label">Ô tô</span>
+        <span><span class="stat-value" id="val-car">—</span><span class="stat-unit">xe</span></span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Xe máy</span>
+        <span><span class="stat-value" id="val-motor">—</span><span class="stat-unit">xe</span></span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Tổng cộng</span>
+        <span><span class="stat-value" id="val-total">—</span><span class="stat-unit">xe</span></span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <h3>Tốc độ trung bình</h3>
+      <div class="stat-row">
+        <span class="stat-label">Ô tô</span>
+        <span><span class="stat-value" id="val-speed-car">—</span><span class="stat-unit">km/h</span></span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Xe máy</span>
+        <span><span class="stat-value" id="val-speed-motor">—</span><span class="stat-unit">km/h</span></span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Trạng thái</span>
+        <span class="stat-value" id="val-speed-status" style="font-size:14px">—</span>
+      </div>
+    </div>
+
+    <div class="violation-card">
+      <h3>Vi phạm (chu kỳ 30s)</h3>
+      <div class="viol-row">
+        <span class="viol-label">Vượt tốc độ</span>
+        <span class="viol-value" id="val-violation">—</span>
+      </div>
+      <div class="viol-row">
+        <span class="viol-label">Vượt đèn đỏ</span>
+        <span class="viol-value" id="val-redlight">—</span>
+      </div>
+      <div class="viol-row">
+        <span class="viol-label">Không đội mũ</span>
+        <span class="viol-value" id="val-helmet">—</span>
+      </div>
+    </div>
+
+    <div class="snapshot-card">
+      <h3>Lịch sử MongoDB</h3>
+      <div id="snapshot-list"><p style="color:#475569;font-size:12px">Đang tải...</p></div>
+      <p id="snapshot-count"></p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8007/api/v1';
+let currentRoad = null;
+let frameInterval = null;
+let infoWs = null;
+
+// ── 1. Load roads ─────────────────────────────────────────────────────────────
+async function loadRoads() {
+  try {
+    const res = await fetch(`${API}/roads`);
+    const data = await res.json();
+    const roads = data.roads || [];
+    renderTabs(roads);
+    if (roads.length > 0) selectRoad(roads[0]);
+  } catch(e) {
+    document.getElementById('tabs').innerHTML = '<span style="padding:16px;color:#f87171">Không kết nối được API (port 8007)</span>';
+  }
+}
+
+// ── 2. Health check ───────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const res = await fetch(`${API}/health`);
+    const data = await res.json();
+    const el = document.getElementById('db-status');
+    if (data.mongodb === 'connected') {
+      el.textContent = 'MongoDB: kết nối';
+      el.className = 'db-ok';
+    } else {
+      el.textContent = 'MongoDB: mất kết nối';
+      el.className = 'db-err';
+    }
+  } catch(e) {}
+}
+
+// ── 3. Tabs ───────────────────────────────────────────────────────────────────
+function renderTabs(roads) {
+  const container = document.getElementById('tabs');
+  container.innerHTML = '';
+  roads.forEach(road => {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn';
+    btn.textContent = road;
+    btn.onclick = () => selectRoad(road);
+    btn.id = `tab-${road}`;
+    container.appendChild(btn);
+  });
+}
+
+function selectRoad(road) {
+  if (currentRoad === road) return;
+  currentRoad = road;
+
+  // Active tab
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const activeBtn = document.getElementById(`tab-${road}`);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  document.getElementById('road-label').textContent = road;
+
+  // Reset
+  startFrameStream(road);
+  startInfoStream(road);
+  loadSnapshots(road);
+}
+
+// ── 4. Frame stream (polling img) ────────────────────────────────────────────
+function startFrameStream(road) {
+  clearInterval(frameInterval);
+
+  const wrap = document.getElementById('video-wrap');
+  wrap.innerHTML = '<img id="video-frame" alt="frame">';
+  const img = document.getElementById('video-frame');
+  img.onerror = () => {
+    img.src = '';
+    // Thử lại sau 1s
+  };
+
+  function refresh() {
+    if (currentRoad !== road) return;
+    img.src = `${API}/roads/${encodeURIComponent(road)}/frame?t=${Date.now()}`;
+  }
+  refresh();
+  frameInterval = setInterval(refresh, 80); // ~12 FPS
+}
+
+// ── 5. Info stream (WebSocket) ────────────────────────────────────────────────
+function startInfoStream(road) {
+  if (infoWs) { try { infoWs.close(); } catch(e) {} }
+
+  const wsUrl = `ws://localhost:8007/api/v1/ws/${encodeURIComponent(road)}/info`;
+  try {
+    infoWs = new WebSocket(wsUrl);
+    infoWs.onmessage = (e) => {
+      if (currentRoad !== road) return;
+      try { updateStats(JSON.parse(e.data)); } catch(err) {}
+    };
+    infoWs.onerror = () => {
+      // Fallback: polling REST
+      startInfoPolling(road);
+    };
+  } catch(e) {
+    startInfoPolling(road);
+  }
+}
+
+function startInfoPolling(road) {
+  setInterval(async () => {
+    if (currentRoad !== road) return;
+    try {
+      const res = await fetch(`${API}/roads/${encodeURIComponent(road)}/info`);
+      if (res.ok) updateStats(await res.json());
+    } catch(e) {}
+  }, 2000);
+}
+
+function updateStats(d) {
+  setText('val-car',         d.count_car   ?? '—');
+  setText('val-motor',       d.count_motor ?? '—');
+  setText('val-total',       d.count_total ?? '—');
+  setText('val-speed-car',   d.speed_car   ?? '—');
+  setText('val-speed-motor', d.speed_motor ?? '—');
+  setText('val-speed-status',d.speed_status || '—');
+  setText('val-violation',   d.count_violation ?? '—');
+  setText('val-redlight',    d.count_red_light ?? '—');
+  setText('val-helmet',      d.count_no_helmet ?? '—');
+
+  // Density badge
+  const badge = document.getElementById('density-badge');
+  const classMap = { v: 'density-v', c1: 'density-c1', c2: 'density-c2', tac: 'density-tac' };
+  badge.className = 'density-badge ' + (classMap[d.density] || 'density-v');
+  badge.textContent = d.density_status || 'Thông thoáng';
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+// ── 6. Snapshots từ MongoDB ───────────────────────────────────────────────────
+async function loadSnapshots(road) {
+  const list = document.getElementById('snapshot-list');
+  const countEl = document.getElementById('snapshot-count');
+  list.innerHTML = '<p style="color:#475569;font-size:12px">Đang tải...</p>';
+  try {
+    const res = await fetch(`${API}/snapshots?road_name=${encodeURIComponent(road)}&limit=10`);
+    const data = await res.json();
+    if (!data.data || data.data.length === 0) {
+      list.innerHTML = '<p style="color:#475569;font-size:12px">Chưa có snapshot nào.</p>';
+      countEl.textContent = '';
+      return;
+    }
+    list.innerHTML = data.data.map(s => {
+      const t = new Date(s.timestamp).toLocaleTimeString('vi-VN');
+      return `<div class="snap-row">
+        <span>${t}</span>
+        <span>Ô: <b>${s.count_car}</b> Máy: <b>${s.count_motor}</b></span>
+        <span style="color:#f87171">Vi: ${s.count_violation}</span>
+      </div>`;
+    }).join('');
+    countEl.textContent = `Tổng ${data.count} bản ghi trong DB`;
+  } catch(e) {
+    list.innerHTML = '<p style="color:#f87171;font-size:12px">Lỗi truy vấn MongoDB.</p>';
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+checkHealth();
+loadRoads();
+setInterval(checkHealth, 10000);
+// Reload snapshots mỗi 35s (sau 1 chu kỳ ghi)
+setInterval(() => { if (currentRoad) loadSnapshots(currentRoad); }, 35000);
+</script>
+</body>
+</html>
